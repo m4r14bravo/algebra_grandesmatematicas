@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grandes Matemáticas — Escape Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400;1,700&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #080612;
+  --surface:   #0f0b1e;
+  --surface2:  #170f2b;
+  --surface3:  #1e1538;
+  --violet:    #a855f7;
+  --violet2:   #d8b4fe;
+  --fuchsia:   #e879f9;
+  --purple-dk: #4c1d95;
+  --text:      #ede9f6;
+  --muted:     #6b5f8a;
+  --border:    #1e1538;
+  --ok:        #86efac;
+  --fail:      #fca5a5;
+  --accent:    #a855f7;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  cursor: default;
+}
+
+/* grain */
+body::after {
+  content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity:.7;
+}
+
+/* nebula bg */
+.nebula {
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse 55% 35% at 15% 85%, rgba(168,85,247,0.07) 0%, transparent 65%),
+    radial-gradient(ellipse 45% 30% at 85% 15%, rgba(232,121,249,0.06) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 40% at 50% 50%, rgba(109,40,217,0.04) 0%, transparent 70%);
+  animation: nebula-shift 18s ease-in-out infinite alternate;
+}
+@keyframes nebula-shift {
+  0%  { opacity:.7; transform:scale(1) rotate(0deg); }
+  100%{ opacity:1;  transform:scale(1.04) rotate(1deg); }
+}
+
+/* stars */
+#stars { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+.star {
+  position:absolute; border-radius:50%; background:white;
+  animation: twinkle var(--dur,4s) ease-in-out infinite;
+  animation-delay: var(--del,0s);
+}
+@keyframes twinkle {
+  0%,100%{ opacity:var(--lo,.05); transform:scale(1); }
+  50%    { opacity:var(--hi,.4);  transform:scale(1.5); }
+}
+
+/* ── APP WRAPPER ── */
+#app { position:relative; z-index:1; }
+
+/* ══════════════ INTRO ══════════════ */
+#intro {
+  min-height:100vh; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  text-align:center; padding:2rem 1.5rem;
+}
+.intro-super {
+  font-family:'DM Mono',monospace; font-size:.7rem;
+  letter-spacing:.28em; text-transform:uppercase;
+  color:var(--violet); margin-bottom:1.8rem;
+  opacity:0; animation:fadeUp .7s .2s forwards;
+}
+.intro-h1 {
+  font-family:'Playfair Display',serif; font-weight:900;
+  font-size:clamp(3rem,9vw,6rem); line-height:1.05;
+  color:var(--text);
+  opacity:0; animation:fadeUp .8s .5s forwards;
+}
+.intro-h1 em { font-style:italic; color:var(--violet2); }
+.intro-sub {
+  max-width:480px; margin:1.6rem auto 0;
+  font-size:.95rem; line-height:1.75; color:var(--muted);
+  opacity:0; animation:fadeUp .7s .8s forwards;
+}
+.intro-sep {
+  width:1px; height:48px; background:var(--border);
+  margin:2rem auto;
+  opacity:0; animation:fadeUp .5s 1s forwards;
+}
+.intro-rooms {
+  display:flex; gap:.6rem; flex-wrap:wrap; justify-content:center;
+  max-width:420px; margin-bottom:2.2rem;
+  opacity:0; animation:fadeUp .6s 1.1s forwards;
+}
+.intro-room-dot {
+  font-family:'DM Mono',monospace; font-size:.68rem;
+  letter-spacing:.1em; color:var(--muted);
+  border:1px solid var(--border); border-radius:2px;
+  padding:.25rem .7rem;
+}
+.btn-start {
+  font-family:'DM Mono',monospace; font-size:.8rem;
+  letter-spacing:.16em; text-transform:uppercase;
+  background:transparent; border:1px solid var(--violet);
+  color:var(--violet); padding:.9rem 2.6rem; border-radius:3px;
+  cursor:pointer; transition:all .25s;
+  opacity:0; animation:fadeUp .6s 1.3s forwards;
+  position:relative; overflow:hidden;
+}
+.btn-start::before {
+  content:''; position:absolute; inset:0;
+  background:var(--violet); transform:translateY(100%);
+  transition:transform .25s;
+}
+.btn-start:hover::before { transform:translateY(0); }
+.btn-start span { position:relative; z-index:1; }
+.btn-start:hover { color:var(--bg); }
+
+/* ══════════════ PROGRESS BAR ══════════════ */
+.prog-bar { position:fixed; top:0; left:0; right:0; z-index:200; height:2px; background:var(--surface3); }
+.prog-fill { height:100%; background:linear-gradient(90deg,var(--purple-dk),var(--violet),var(--fuchsia)); transition:width .7s cubic-bezier(.4,0,.2,1); }
+.room-tag {
+  position:fixed; top:14px; right:1.5rem; z-index:200;
+  font-family:'DM Mono',monospace; font-size:.68rem;
+  letter-spacing:.1em; color:var(--muted);
+}
+
+/* ══════════════ ROOM ══════════════ */
+#room { display:none; }
+.room-inner { max-width:660px; margin:0 auto; padding:5.5rem 1.5rem 5rem; }
+
+.room-badge {
+  font-family:'DM Mono',monospace; font-size:.68rem;
+  letter-spacing:.2em; text-transform:uppercase;
+  border:1px solid; border-radius:2px;
+  padding:.28rem .75rem; display:inline-block; margin-bottom:1.2rem;
+}
+.room-h2 {
+  font-family:'Playfair Display',serif; font-weight:700;
+  font-size:clamp(1.8rem,5vw,2.8rem); line-height:1.1; margin-bottom:.6rem;
+}
+.room-h2 em { font-style:italic; }
+.room-narr {
+  font-size:.9rem; line-height:1.75; color:var(--muted);
+  border-left:2px solid var(--border); padding-left:1rem;
+  margin-bottom:2rem;
+}
+
+/* ── PUZZLE PROGRESS DOTS ── */
+.puzzle-dots { display:flex; gap:.4rem; margin-bottom:1.2rem; }
+.pdot {
+  width:8px; height:8px; border-radius:50%;
+  border:1px solid var(--border); background:transparent;
+  transition:all .3s;
+}
+.pdot.done { background:var(--accent); border-color:var(--accent); }
+.pdot.active { border-color:var(--accent); box-shadow:0 0 6px var(--accent); }
+
+/* ── PUZZLE CARD ── */
+.puzzle-card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:10px; padding:1.6rem 1.8rem;
+  position:relative; overflow:hidden;
+  transition:opacity .3s;
+}
+.puzzle-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+}
+.p-label {
+  font-family:'DM Mono',monospace; font-size:.68rem;
+  letter-spacing:.14em; text-transform:uppercase;
+  color:var(--muted); margin-bottom:1rem;
+}
+.p-question {
+  font-size:1.02rem; line-height:1.7; margin-bottom:1.4rem;
+}
+.p-question strong { color:var(--accent); }
+
+/* ── INPUTS ── */
+.input-wrap { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
+.eq-pre {
+  font-family:'DM Mono',monospace; font-size:.9rem;
+  color:var(--muted); white-space:nowrap;
+}
+.p-input {
+  flex:1; min-width:150px;
+  background:var(--surface2); border:1.5px solid var(--border);
+  border-radius:5px; padding:.65rem 1rem;
+  font-family:'DM Mono',monospace; font-size:1rem;
+  color:var(--text); outline:none;
+  transition:border-color .2s, box-shadow .2s;
+}
+.p-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(168,85,247,.15); }
+.p-input.ok   { border-color:var(--ok); box-shadow:0 0 0 3px rgba(134,239,172,.12); }
+.p-input.fail { border-color:var(--fail); box-shadow:0 0 0 3px rgba(252,165,165,.12); animation:shake .35s; }
+@keyframes shake{ 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+
+/* mono 3-grid */
+.mono-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:.6rem; margin-bottom:1rem; }
+.mono-group { display:flex; flex-direction:column; gap:.3rem; }
+.mono-lbl { font-family:'DM Mono',monospace; font-size:.66rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+
+/* btn */
+.btn-check {
+  font-family:'DM Mono',monospace; font-size:.76rem;
+  letter-spacing:.1em; text-transform:uppercase;
+  background:var(--accent); color:var(--bg);
+  border:none; border-radius:5px;
+  padding:.65rem 1.4rem; cursor:pointer;
+  transition:opacity .2s, transform .15s; white-space:nowrap;
+}
+.btn-check:hover { opacity:.85; transform:translateY(-1px); }
+
+/* attempt dots */
+.att-line { display:flex; align-items:center; gap:.5rem; margin-top:.9rem; }
+.att-lbl { font-family:'DM Mono',monospace; font-size:.72rem; color:var(--muted); }
+.att-dots { display:flex; gap:4px; }
+.adot { width:7px; height:7px; border-radius:50%; background:var(--border); transition:background .3s; }
+.adot.used { background:var(--fail); }
+
+.feedback { margin-top:.8rem; font-family:'DM Mono',monospace; font-size:.84rem; min-height:1.4em; }
+.feedback.ok   { color:var(--ok); }
+.feedback.fail { color:var(--fail); }
+.feedback.info { color:var(--violet2); }
+
+/* ══════════════ BIO PANEL ══════════════ */
+.bio-panel {
+  display:none; margin-top:1.6rem;
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:10px; overflow:hidden;
+  animation:fadeUp .5s forwards;
+}
+.bio-panel.visible { display:block; }
+
+.bio-header {
+  padding:1.4rem 1.6rem 1rem;
+  border-bottom:1px solid var(--border);
+}
+.bio-unlock {
+  font-family:'DM Mono',monospace; font-size:.66rem;
+  letter-spacing:.22em; text-transform:uppercase;
+  color:var(--violet); margin-bottom:.6rem;
+}
+.bio-name {
+  font-family:'Playfair Display',serif; font-style:italic;
+  font-size:1.7rem; color:var(--violet2); margin-bottom:.15rem;
+}
+.bio-years-role {
+  font-family:'DM Mono',monospace; font-size:.74rem;
+  color:var(--muted); letter-spacing:.06em;
+}
+.bio-body { padding:1.2rem 1.6rem; }
+.bio-text { font-size:.9rem; line-height:1.75; color:var(--muted); margin-bottom:1rem; }
+.bio-quote {
+  border-left:2px solid var(--violet); padding-left:1rem;
+  font-family:'Playfair Display',serif; font-style:italic;
+  font-size:.95rem; color:var(--text); margin-bottom:1rem;
+}
+.bio-matilda {
+  background:rgba(168,85,247,.07); border:1px solid rgba(168,85,247,.2);
+  border-radius:7px; padding:.8rem 1rem;
+  font-size:.83rem; line-height:1.65; color:var(--violet2);
+  margin-bottom:1.4rem;
+}
+.bio-matilda::before { content:'⚡ Efecto Matilda — '; font-weight:600; }
+
+/* ── QUIZ ── */
+.quiz-section { border-top:1px solid var(--border); padding:1.2rem 1.6rem 1.4rem; }
+.quiz-label {
+  font-family:'DM Mono',monospace; font-size:.66rem;
+  letter-spacing:.18em; text-transform:uppercase;
+  color:var(--muted); margin-bottom:.8rem;
+}
+.quiz-q { font-size:.92rem; line-height:1.65; margin-bottom:.9rem; color:var(--text); }
+.quiz-opts { display:flex; flex-direction:column; gap:.45rem; }
+.quiz-opt {
+  background:var(--surface3); border:1.5px solid var(--border);
+  border-radius:6px; padding:.65rem 1rem;
+  font-size:.87rem; cursor:pointer;
+  transition:border-color .2s, background .2s; text-align:left;
+  color:var(--text);
+}
+.quiz-opt:hover:not(:disabled) { border-color:var(--violet); background:rgba(168,85,247,.06); }
+.quiz-opt.correct { border-color:var(--ok); background:rgba(134,239,172,.08); color:var(--ok); }
+.quiz-opt.wrong   { border-color:var(--fail); background:rgba(252,165,165,.08); color:var(--fail); }
+.quiz-opt:disabled { cursor:default; }
+.quiz-exp {
+  margin-top:.9rem; font-size:.83rem; line-height:1.65;
+  color:var(--violet2); display:none; padding:.7rem 1rem;
+  background:rgba(168,85,247,.07); border-radius:6px;
+}
+.quiz-exp.visible { display:block; animation:fadeUp .4s forwards; }
+
+/* btn-next */
+.btn-next {
+  font-family:'DM Mono',monospace; font-size:.78rem;
+  letter-spacing:.14em; text-transform:uppercase;
+  background:transparent; border:1px solid var(--violet);
+  color:var(--violet); padding:.7rem 1.8rem; border-radius:3px;
+  cursor:pointer; transition:all .2s; margin-top:1.2rem;
+  display:none;
+}
+.btn-next.visible { display:inline-block; }
+.btn-next:hover { background:var(--violet); color:var(--bg); }
+
+/* ══════════════ FINAL ══════════════ */
+#final {
+  display:none; min-height:100vh; position:relative; z-index:1;
+  flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; padding:2rem 1.5rem;
+}
+#final.visible { display:flex; }
+.final-pulse {
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:radial-gradient(ellipse 65% 50% at 50% 50%, rgba(168,85,247,.1) 0%, transparent 70%);
+  animation:pulse 3s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:.5} 50%{opacity:1} }
+.final-icon { font-size:3.5rem; margin-bottom:1.2rem; animation:float 3s ease-in-out infinite; position:relative; z-index:1; }
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-9px)} }
+.final-h { font-family:'Playfair Display',serif; font-weight:900;
+  font-size:clamp(2.2rem,7vw,4rem); line-height:1.08;
+  color:var(--violet2); margin-bottom:1rem; position:relative; z-index:1; }
+.final-h em { font-style:italic; color:var(--fuchsia); }
+.final-p { max-width:480px; font-size:.93rem; line-height:1.75;
+  color:var(--muted); margin-bottom:2rem; position:relative; z-index:1; }
+.women-chips { display:flex; flex-wrap:wrap; gap:.4rem; justify-content:center;
+  max-width:500px; margin-bottom:2.4rem; position:relative; z-index:1; }
+.wchip {
+  font-family:'DM Mono',monospace; font-size:.7rem; letter-spacing:.08em;
+  border:1px solid rgba(168,85,247,.4); border-radius:2px;
+  padding:.28rem .75rem; color:var(--violet2);
+  background:rgba(168,85,247,.07);
+}
+.btn-restart {
+  font-family:'DM Mono',monospace; font-size:.76rem;
+  letter-spacing:.14em; text-transform:uppercase;
+  background:transparent; border:1px solid var(--muted);
+  color:var(--muted); padding:.7rem 1.8rem; border-radius:3px;
+  cursor:pointer; transition:all .2s; position:relative; z-index:1;
+}
+.btn-restart:hover { border-color:var(--violet); color:var(--violet); }
+
+/* ── TRANSITIONS ── */
+.fade-out { animation:fadeOut .4s forwards; }
+.fade-in  { animation:fadeUp  .5s forwards; }
+@keyframes fadeUp  { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:none} }
+@keyframes fadeOut { from{opacity:1;transform:none} to{opacity:0;transform:translateY(-8px)} }
+
+/* scrollbar */
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+@media(max-width:480px){
+  .room-inner{padding:5rem 1rem 4rem}
+  .mono-grid{grid-template-columns:1fr 1fr; }
+  .puzzle-card{padding:1.2rem 1.2rem}
+}
+</style>
+</head>
+<body>
+
+<div class="nebula"></div>
+<div id="stars"></div>
+
+<div id="app">
+
+<!-- ══════════ INTRO ══════════ -->
+<div id="intro" style="display:flex">
+  <p class="intro-super">Escape Room · Álgebra</p>
+  <h1 class="intro-h1">Grandes<br><em>Matemáticas</em></h1>
+  <p class="intro-sub">Seis salas. Seis puertas cerradas. Seis mujeres cuyo trabajo cambió la historia de las matemáticas — y que el mundo tardó demasiado en reconocer. Usa el álgebra para abrir cada puerta.</p>
+  <div class="intro-sep"></div>
+  <div class="intro-rooms">
+    <div class="intro-room-dot">I · Lenguaje algebraico</div>
+    <div class="intro-room-dot">II · Álgebra en contexto</div>
+    <div class="intro-room-dot">III · Monomios</div>
+    <div class="intro-room-dot">IV · Operaciones</div>
+    <div class="intro-room-dot">V · Valor numérico</div>
+    <div class="intro-room-dot">VI · Ecuaciones</div>
+  </div>
+  <button class="btn-start" onclick="startGame()"><span>Entrar al archivo →</span></button>
+</div>
+
+<!-- ══════════ ROOM ══════════ -->
+<div id="room">
+  <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+  <div class="room-tag" id="room-tag"></div>
+
+  <div class="room-inner">
+    <div class="room-badge" id="room-badge"></div>
+    <h2 class="room-h2" id="room-h2"></h2>
+    <p class="room-narr" id="room-narr"></p>
+
+    <!-- puzzle progress -->
+    <div class="puzzle-dots" id="puzzle-dots"></div>
+
+    <!-- puzzle card -->
+    <div class="puzzle-card" id="puzzle-card">
+      <div class="p-label" id="p-label"></div>
+      <div class="p-question" id="p-question"></div>
+      <div id="puzzle-inputs"></div>
+      <div class="att-line">
+        <span class="att-lbl">Intentos:</span>
+        <div class="att-dots" id="att-dots"></div>
+      </div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <!-- bio panel -->
+    <div class="bio-panel" id="bio-panel">
+      <div class="bio-header">
+        <div class="bio-unlock" id="bio-unlock"></div>
+        <div class="bio-name" id="bio-name"></div>
+        <div class="bio-years-role" id="bio-years-role"></div>
+      </div>
+      <div class="bio-body">
+        <p class="bio-text" id="bio-text"></p>
+        <div class="bio-quote" id="bio-quote"></div>
+        <div class="bio-matilda" id="bio-matilda"></div>
+      </div>
+      <div class="quiz-section">
+        <div class="quiz-label">📖 Comprueba que has leído</div>
+        <p class="quiz-q" id="quiz-q"></p>
+        <div class="quiz-opts" id="quiz-opts"></div>
+        <div class="quiz-exp" id="quiz-exp"></div>
+        <button class="btn-next" id="btn-next" onclick="nextRoom()"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ FINAL ══════════ -->
+<div id="final">
+  <div class="final-pulse"></div>
+  <div class="final-icon">🗝️</div>
+  <h2 class="final-h">Archivo<br><em>Desbloqueado</em></h2>
+  <p class="final-p">Has abierto las seis puertas y conocido a seis mujeres que hicieron historia — a pesar de todo. Sus nombres merecen ser recordados.</p>
+  <div class="women-chips" id="women-chips"></div>
+  <button class="btn-restart" onclick="restartGame()">↺ Jugar de nuevo</button>
+</div>
+
+</div><!-- /app -->
+
+<script>
+
+const ROOMS = [
+  // ── SALA 1: Lenguaje algebraico — expresiones simples ─────────────────
+  {
+    id: 1,
+    color: '#a855f7',
+    colorDim: '#581c87',
+    badge: 'Sala I · Lenguaje algebraico',
+    title: 'La sala de los <em>códigos</em>',
+    narrative: 'La primera puerta está grabada con símbolos. Para abrirla debes traducir cada enunciado a su forma algebraica. Usa x como variable. Recuerda la notación: doble→2x, mitad→x/2, cuadrado→x^2, siguiente→x+1, anterior→x-1.',
+    puzzles: [
+      { q: 'Si <strong>x</strong> es un número, escribe: <em>la suma de su cubo y sus dos quintas partes</em>', answers:['x^3+2x/5','2x/5+x^3'], prefix:'' },
+      { q: 'Si <strong>x</strong> es un número, escribe: <em>el producto del número y su siguiente</em>', answers:['x(x+1)','x*(x+1)','(x+1)*x','(x+1)x'], prefix:'' },
+      { q: 'Si <strong>x</strong> es un número, escribe: <em>la diferencia entre su quíntuple y su tercera parte</em>', answers:['5x-x/3'], prefix:'' },
+      { q: 'Si <strong>x</strong> es un número, escribe: <em>el cuadrado del número disminuido en su doble</em>', answers:['x^2-2x','-2x+x^2'], prefix:'' },
+      { q: 'Si <strong>x</strong> es un número, escribe: <em>el cociente entre el triple y su siguiente</em>', answers:['3x/(x+1)'], prefix:'' },
+      { q: 'Si <strong>x</strong> es un número, escribe: <em>la suma de su mitad, su triple y su cuadrado</em>', answers:['x/2+3x+x^2','x^2+3x+x/2','3x+x^2+x/2'], prefix:'' },
+      { q: 'Si <strong>x</strong> es un número, escribe: <em>sus siete quinceavas partes</em>', answers:['7x/15'], prefix:'' },
+      { q: 'Si <strong>x</strong> es un número, escribe: <em>el producto de su anterior y su siguiente</em>', answers:['(x-1)(x+1)','(x+1)(x-1)','(x-1)*(x+1)','(x+1)*(x-1)'], prefix:'' },
+    ],
+    woman: {
+      name: 'Ada Lovelace',
+      years: '1815 – 1852',
+      role: 'Matemática y primera programadora de la historia',
+      bio: 'Ada Lovelace trabajó junto a Charles Babbage en la Máquina Analítica, el precursor mecánico del ordenador moderno. En 1843 tradujo un artículo sobre la máquina y añadió sus propias notas, que triplicaban en extensión el texto original. En esas notas describió el primer algoritmo concebido para ser ejecutado por una máquina. Murió a los 36 años sin ver reconocido su trabajo. Su nombre no apareció en los créditos de la traducción original.',
+      quote: '«La imaginación es la facultad del descubrimiento por excelencia. Es lo que penetra en los mundos invisibles que nos rodean.»',
+      matilda: 'Sus notas fueron publicadas solo con las iniciales A.A.L. — el mundo tardó más de un siglo en saber que eran suyas.',
+      quizQ: '¿Cómo fueron firmadas las notas de Ada Lovelace cuando se publicaron en 1843?',
+      quizOpts: ['Con su nombre completo, Ada Byron Lovelace', 'Solo con sus iniciales, A.A.L.', 'Con el nombre de Charles Babbage', 'No se publicaron hasta después de su muerte'],
+      quizCorrect: 1,
+      quizExp: 'Sus notas se publicaron únicamente con las iniciales A.A.L. El mundo no supo durante décadas que eran de una mujer — y de quién concretamente.'
+    }
+  },
+
+  // ── SALA 2: Lenguaje algebraico — contexto (edades y rectángulos) ─────
+  {
+    id: 2,
+    color: '#c026d3',
+    colorDim: '#701a75',
+    badge: 'Sala II · Álgebra en contexto',
+    title: 'El archivo de los <em>retratos</em>',
+    narrative: 'Esta sala guarda expedientes con situaciones reales. Cada dato debe traducirse al lenguaje algebraico. Lee con atención: los contextos son de personas y figuras geométricas.',
+    puzzles: [
+      { q: '<strong>Carlos tiene x años.</strong> Su hermana tiene la mitad de la edad de Carlos. ¿Cuántos años tiene la hermana?', answers:['x/2'], prefix:'Hermana = ' },
+      { q: '<strong>Carlos tiene x años.</strong> Su hermano es dos años mayor que la hermana (que tiene la mitad de la edad de Carlos). ¿Cuántos años tiene el hermano?', answers:['x/2+2','2+x/2'], prefix:'Hermano = ' },
+      { q: '<strong>Carlos tiene x años.</strong> Su abuela tiene el triple. ¿Cuántos años tendrá la abuela dentro de 15 años?', answers:['3x+15','15+3x'], prefix:'Abuela en 15 años = ' },
+      { q: '<strong>Rectángulo:</strong> un lado mide x. El otro mide 5 unidades más. Escribe el área.', answers:['x(x+5)','x*(x+5)','x^2+5x','5x+x^2'], prefix:'Área = ' },
+      { q: '<strong>Rectángulo:</strong> un lado mide x. El otro es el doble. Escribe el perímetro.', answers:['6x','+6x','2x+2*2x','2x+4x','4x+2x'], prefix:'Perímetro = ' },
+      { q: '<strong>Rectángulo:</strong> un lado mide x. Los lados son números consecutivos (x y x+1). Escribe solo el área.', answers:['x(x+1)','x*(x+1)','x^2+x','x+x^2'], prefix:'Área = ' },
+      { q: '<strong>Carlos tiene x años.</strong> Clara tiene 5 años más que Carlos. ¿Cuál es el producto de sus edades dentro de 15 años?', answers:['(x+15)*(x+20)','(x+15)(x+20)','(x+20)*(x+15)','(x+20)(x+15)'], prefix:'' },
+      { q: '<strong>Rectángulo:</strong> un lado es la tercera parte del otro (x). Escribe el área.', answers:['x^2/3','x*x/3','x*(x/3)','(x/3)*x'], prefix:'Área = ' },
+    ],
+    woman: {
+      name: 'Hipatia de Alejandría',
+      years: 'c. 360 – 415 d.C.',
+      role: 'Filósofa, matemática y astrónoma',
+      bio: 'Hipatia dirigió la escuela neoplatónica de Alejandría en una época en que ninguna mujer ocupaba ese tipo de posición. Comentó y preservó obras de Diofanto, Apolonio y Ptolomeo — sin ella, muchos de esos textos se habrían perdido. También construía astrolabios e hidroscopios. Fue asesinada por una turba en el año 415. La Iglesia de Alejandría nunca fue oficialmente declarada responsable.',
+      quote: '«Reserva tu derecho a pensar, pues incluso pensar erróneamente es mejor que no pensar en absoluto.»',
+      matilda: 'Sus propias obras matemáticas originales no se conservan — solo conocemos su trabajo a través de las cartas de sus alumnos.',
+      quizQ: '¿Por qué el trabajo matemático de Hipatia es especialmente difícil de atribuirle hoy?',
+      quizOpts: ['Porque escribía en un idioma que nadie puede leer', 'Porque sus obras originales no se conservan, solo referencias de sus alumnos', 'Porque ella misma pedía que sus escritos fueran anónimos', 'Porque sus trabajos fueron publicados por Diofanto'],
+      quizCorrect: 1,
+      quizExp: 'Sus obras originales no se conservaron. Solo sabemos de su trabajo matemático a través de las cartas de sus alumnos — un ejemplo perfecto de borrado histórico involuntario.'
+    }
+  },
+
+  // ── SALA 3: Monomios — partes y semejantes ────────────────────────────
+  {
+    id: 3,
+    color: '#7c3aed',
+    colorDim: '#4c1d95',
+    badge: 'Sala III · Monomios',
+    title: 'El <em>laboratorio</em> del álgebra',
+    narrative: 'Una vitrina con frascos etiquetados. Cada monomio está descompuesto en sus partes — coeficiente, parte literal y grado — pero las etiquetas se han borrado. Identifícalas. Notación para la parte literal: exponentes con ^ (p.ej. x^2y, ab^3).',
+    puzzles: [
+      { type:'mono', mono:'−5x³y',  coef:'-5',  litA:['x^3y'],    grado:'4' },
+      { type:'mono', mono:'3ab²',   coef:'3',   litA:['ab^2'],    grado:'3' },
+      { type:'mono', mono:'−x²',    coef:'-1',  litA:['x^2'],     grado:'2' },
+      { type:'mono', mono:'7z⁵',    coef:'7',   litA:['z^5'],     grado:'5' },
+      { type:'mono', mono:'−2x²y³', coef:'-2',  litA:['x^2y^3'], grado:'5' },
+      { type:'mono', mono:'½ab',    coef:'1/2', litA:['ab'],      grado:'2' },
+      { type:'mono', mono:'4x³',    coef:'4',   litA:['x^3'],     grado:'3' },
+      { type:'mono', mono:'−xy²z',  coef:'-1',  litA:['xy^2z'],  grado:'4' },
+    ],
+    woman: {
+      name: 'Emmy Noether',
+      years: '1882 – 1935',
+      role: 'Matemática — álgebra abstracta y física teórica',
+      bio: 'Emmy Noether es considerada la matemática más importante de la historia. Su teorema (1915) estableció la conexión profunda entre simetrías y leyes de conservación en física — Einstein lo describió como "el razonamiento matemático más significativo de la física moderna". Fue expulsada de su cátedra en Göttingen en 1933 por ser mujer y judía. Siguió dando clases en el salón de su casa hasta que emigró a Estados Unidos. Murió dos años después.',
+      quote: '«Mi métodos son métodos de trabajo y de pensamiento. Esto es lo que mis alumnos han aprendido de mí.»',
+      matilda: 'Cuando publicó junto a su director de tesis, él puso su nombre primero en el artículo. Ella tardó años en poder firmar sus propios trabajos.',
+      quizQ: '¿Qué dijo Einstein sobre el teorema de Noether?',
+      quizOpts: [
+        'Que era correcto pero difícil de aplicar en la práctica',
+        'Que era el razonamiento matemático más significativo de la física moderna',
+        'Que había sido descubierto independientemente por Hilbert',
+        'Que no tenía aplicación directa en física'
+      ],
+      quizCorrect: 1,
+      quizExp: 'Einstein describió el teorema de Noether como "el razonamiento matemático más significativo de la física moderna". Sin embargo, ella nunca fue admitida en la Academia Prusiana de Ciencias.'
+    }
+  },
+
+  // ── SALA 4: Operaciones con monomios ─────────────────────────────────
+  {
+    id: 4,
+    color: '#9333ea',
+    colorDim: '#6b21a8',
+    badge: 'Sala IV · Operaciones',
+    title: 'La sala de las <em>equivalencias</em>',
+    narrative: 'Expresiones que deben reducirse a su forma más simple. Solo los monomios semejantes pueden operar entre sí. Simplifica cada expresión agrupando términos con la misma parte literal.',
+    puzzles: [
+      { q: 'Simplifica: <strong>4x² − x² + 3x − x</strong>', answers:['3x^2+2x','2x+3x^2'], prefix:'= ' },
+      { q: 'Simplifica: <strong>−3x + 7x − 2x + x</strong>', answers:['3x','+3x'], prefix:'= ' },
+      { q: 'Simplifica: <strong>5x² − 2x² + x − 4x + 1</strong>', answers:['3x^2-3x+1'], prefix:'= ' },
+      { q: 'Simplifica: <strong>2ab − 5ab + ab</strong>', answers:['-2ab','−2ab'], prefix:'= ' },
+      { q: 'Simplifica: <strong>x³ − 2x³ + 4x²</strong>', answers:['-x^3+4x^2','4x^2-x^3'], prefix:'= ' },
+      { q: 'Simplifica: <strong>6xy − 3xy + 2x − 2x</strong>', answers:['3xy','+3xy'], prefix:'= ' },
+      { q: 'Simplifica: <strong>3x² + 2x − x² − 5x + 4</strong>', answers:['2x^2-3x+4'], prefix:'= ' },
+      { q: 'Simplifica: <strong>−4ab + 3ab − ab + 2b²</strong>', answers:['-2ab+2b^2','2b^2-2ab'], prefix:'= ' },
+    ],
+    woman: {
+      name: 'Maryam Mirzakhani',
+      years: '1977 – 2017',
+      role: 'Matemática — geometría hiperbólica y superficies de Riemann',
+      bio: 'Maryam Mirzakhani fue la primera mujer —y la primera persona iraní— en ganar la Medalla Fields en 2014, el mayor reconocimiento en matemáticas. Trabajó en geometría de superficies hiperbólicas, un campo de belleza excepcional y enorme dificultad. De niña quería ser escritora. Fue campeona olímpica de matemáticas dos años seguidos. Murió de cáncer en 2017, a los 40 años, en la cima de su carrera.',
+      quote: '«La belleza de las matemáticas solo se muestra a sus seguidores más pacientes.»',
+      matilda: 'Cuando ganó la Medalla Fields, varios medios iraníes publicaron su foto con el pelo cubierto — ella nunca llevaba velo. Su imagen fue alterada.',
+      quizQ: '¿Qué tiene de histórico el premio que recibió Maryam Mirzakhani en 2014?',
+      quizOpts: [
+        'Fue el primer Premio Nobel de Matemáticas otorgado a una mujer',
+        'Fue la primera vez que la Medalla Fields se concedía a alguien menor de 30 años',
+        'Fue la primera mujer y primera persona iraní en ganar la Medalla Fields',
+        'Fue el primer premio internacional de matemáticas concedido en Irán'
+      ],
+      quizCorrect: 2,
+      quizExp: 'Maryam Mirzakhani fue la primera mujer en ganar la Medalla Fields desde que el premio se creó en 1936 — 78 años de historia sin ninguna mujer reconocida.'
+    }
+  },
+
+  // ── SALA 5: Valor numérico ────────────────────────────────────────────
+  {
+    id: 5,
+    color: '#a21caf',
+    colorDim: '#701a75',
+    badge: 'Sala V · Valor numérico',
+    title: 'La <em>cámara</em> de los números',
+    narrative: 'El candado tiene una combinación numérica. Sustituye cada variable por su valor y opera. Atención: (−2)² = +4, no −4. Respeta el orden de operaciones: primero potencias, luego productos y cocientes, luego sumas y restas.',
+    puzzles: [
+      { q: 'Calcula <strong>3x² − 2y</strong> para <strong>x = −1, y = 3</strong>', answers:['-3'], prefix:'Resultado = ' },
+      { q: 'Calcula <strong>x² + xy − y²</strong> para <strong>x = 2, y = −1</strong>', answers:['1'], prefix:'Resultado = ' },
+      { q: 'Calcula <strong>5x − 7y + 2xy</strong> para <strong>x = 1, y = −2</strong>', answers:['15'], prefix:'Resultado = ' },
+      { q: 'Calcula <strong>2x² − x + 3</strong> para <strong>x = −2</strong>', answers:['13'], prefix:'Resultado = ' },
+      { q: 'Calcula <strong>x³ − 2x²</strong> para <strong>x = 3</strong>', answers:['9'], prefix:'Resultado = ' },
+      { q: 'Calcula <strong>4x − y² + 2xy</strong> para <strong>x = 2, y = −1</strong>', answers:['7'], prefix:'Resultado = ' },
+      { q: 'Calcula <strong>x² − 3x + 2</strong> para <strong>x = −3</strong>', answers:['20'], prefix:'Resultado = ' },
+      { q: 'Calcula <strong>2x²y − xy²</strong> para <strong>x = 2, y = −1</strong>', answers:['-4','−4'], prefix:'Resultado = ' },
+    ],
+    woman: {
+      name: 'Sophie Germain',
+      years: '1776 – 1831',
+      role: 'Matemática — teoría de números y elasticidad',
+      bio: 'Sophie Germain realizó contribuciones fundamentales a la teoría de números y a la física matemática. Para participar en la correspondencia científica de su época, tuvo que usar el seudónimo masculino "M. LeBlanc". Cuando Gauss descubrió su identidad real, le escribió: "Una mujer que tiene el gusto por los misterios de los números merece mi más profundo respeto." Ganó el Premio de la Academia de Ciencias de París tres veces, pero nunca pudo asistir a sus sesiones por ser mujer.',
+      quote: '«Las matemáticas comparan los fenómenos más distintos y descubren las analogías secretas que los unen.»',
+      matilda: 'Firmó durante años como "M. LeBlanc". Cuando Gauss supo que era mujer, expresó admiración — pero la Academia siguió sin dejarla entrar.',
+      quizQ: '¿Qué seudónimo usó Sophie Germain para que sus cartas científicas fueran tomadas en serio?',
+      quizOpts: ['S. Germain', 'Marie Curie', 'M. LeBlanc', 'A.A.L.'],
+      quizCorrect: 2,
+      quizExp: 'Sophie Germain escribió durante años como "M. LeBlanc", un hombre ficticio. Gauss, al descubrir la verdad, expresó una admiración que no cambió el hecho de que la Academia nunca la admitió.'
+    }
+  },
+
+  // ── SALA 6: Ecuaciones — balanceo ─────────────────────────────────────
+  {
+    id: 6,
+    color: '#6d28d9',
+    colorDim: '#4c1d95',
+    badge: 'Sala VI · Ecuaciones',
+    title: 'La <em>última</em> puerta',
+    narrative: 'Una cerradura electrónica. El código es el valor de x. Balancea la ecuación: cualquier operación que hagas en un lado debes hacerla igual en el otro. Paso 1: reduce semejantes. Paso 2: balancea sumando o restando. Paso 3: divide ambos lados por el coeficiente.',
+    puzzles: [
+      { q: 'Resuelve: <strong>5x − 3 = 2x + 9</strong>', answers:['4'], prefix:'x = ' },
+      { q: 'Resuelve: <strong>2x + 3 = x − 5</strong>', answers:['-8'], prefix:'x = ' },
+      { q: 'Resuelve: <strong>4x + 1 − 2x = x + 7</strong>', answers:['6'], prefix:'x = ' },
+      { q: 'Resuelve: <strong>3x − 2 − x = 7x + 5 + x − 3x</strong>', answers:['-7/3','−7/3'], prefix:'x = ' },
+      { q: 'Resuelve: <strong>6x − 4 = 3x + 11</strong>', answers:['5'], prefix:'x = ' },
+      { q: 'Resuelve: <strong>x + 3 = 4x − 9</strong>', answers:['4'], prefix:'x = ' },
+      { q: 'Resuelve: <strong>7x − 1 = 3x + 15</strong>', answers:['4'], prefix:'x = ' },
+      { q: 'Resuelve: <strong>5x + 2 − 3x = x + 8</strong>', answers:['6'], prefix:'x = ' },
+    ],
+    woman: {
+      name: 'Katherine Johnson',
+      years: '1918 – 2020',
+      role: 'Matemática — NASA, cálculo de trayectorias espaciales',
+      bio: 'Katherine Johnson calculó a mano las trayectorias del Apolo 11 y de las primeras misiones espaciales estadounidenses. En la NASA trabajaba en una sala separada, con baños separados, en la época de la segregación racial. Sus cálculos eran tan precisos que John Glenn se negó a despegar hasta que ella personalmente verificara los resultados del ordenador. Su nombre no aparecía en los informes oficiales. Recibió la Medalla Presidencial de la Libertad en 2015, a los 97 años. Murió en 2020.',
+      quote: '«Cuenta todo. No des nada por sentado. Haz que los números cuadren.»',
+      matilda: 'Sus cálculos salvaron misiones espaciales, pero sus informes se publicaban sin su nombre. El mundo supo quién era gracias a una película, 50 años después.',
+      quizQ: '¿Por qué John Glenn se negó a despegar en su misión hasta hablar con Katherine Johnson?',
+      quizOpts: [
+        'Porque ella era la responsable del protocolo de seguridad de la NASA',
+        'Porque quería que ella verificara personalmente los cálculos del ordenador',
+        'Porque era tradición que los astronautas consultaran con el equipo matemático',
+        'Porque el ordenador había fallado y solo Johnson conocía el procedimiento'
+      ],
+      quizCorrect: 1,
+      quizExp: 'Glenn confiaba más en los cálculos de Johnson que en los del ordenador. Le dijo literalmente: "Si ella dice que los números están bien, estoy listo para volar." Pero su nombre no aparecía en los informes.'
+    }
+  },
+];
+
+
+// ══ STATE ══
+let roomIdx    = 0;   // 0-5
+let queue      = [];  // shuffled puzzle indices for current room
+let qPos       = 0;   // position in queue
+let solved     = 0;   // puzzles solved in current room (need 3 to unlock)
+let attempts   = 0;
+let bioShown   = false;
+let quizPassed = false;
+const NEED     = 3;   // puzzles required per room
+const MAX_ATT  = 4;   // wrong attempts before new puzzle
+
+// ══ UTILITIES ══
+function norm(s) {
+  return s.trim().toLowerCase()
+    .replace(/\s+/g,'').replace(/\*\*/g,'^')
+    .replace(/×/g,'*').replace(/−/g,'-');
+}
+function shuffle(n) {
+  const a=[...Array(n).keys()];
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+function setAccent(c) { document.documentElement.style.setProperty('--accent',c); }
+function qs(s){ return document.querySelector(s); }
+function el(id){ return document.getElementById(id); }
+
+// ══ STARS ══
+function buildStars() {
+  const c=el('stars');
+  c.innerHTML=Array.from({length:90},()=>{
+    const x=Math.random()*100,y=Math.random()*100,s=.6+Math.random()*1.5;
+    const lo=(.03+Math.random()*.08).toFixed(2),hi=(.2+Math.random()*.5).toFixed(2);
+    const dur=(3+Math.random()*6).toFixed(1),del=(Math.random()*8).toFixed(1);
+    return `<div class="star" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;--dur:${dur}s;--del:${del}s;--lo:${lo};--hi:${hi}"></div>`;
+  }).join('');
+}
+buildStars();
+
+// ══ INTRO ══
+function startGame() {
+  el('intro').classList.add('fade-out');
+  setTimeout(()=>{
+    el('intro').style.display='none';
+    el('room').style.display='block';
+    loadRoom(0);
+  },420);
+}
+
+// ══ LOAD ROOM ══
+function loadRoom(idx) {
+  roomIdx=idx; solved=0; attempts=0; bioShown=false; quizPassed=false;
+  const R=ROOMS[idx];
+  setAccent(R.color);
+  queue=shuffle(R.puzzles.length); qPos=0;
+
+  // progress bar
+  el('prog-fill').style.width=(idx/ROOMS.length*100)+'%';
+  el('room-tag').textContent='Sala '+(idx+1)+' / '+ROOMS.length;
+
+  // header
+  el('room-badge').textContent=R.badge;
+  el('room-badge').style.color=R.color;
+  el('room-badge').style.borderColor=R.color+'55';
+  el('room-h2').innerHTML=R.title;
+  el('room-narr').textContent=R.narrative;
+
+  // puzzle dots
+  renderPDots();
+
+  // hide bio
+  el('bio-panel').classList.remove('visible');
+  el('btn-next').classList.remove('visible');
+
+  loadPuzzle();
+  el('puzzle-card').style.opacity='0';
+  requestAnimationFrame(()=>{ el('puzzle-card').style.transition='opacity .4s'; el('puzzle-card').style.opacity='1'; });
+}
+
+// ══ PUZZLE DOTS ══
+function renderPDots() {
+  const R=ROOMS[roomIdx];
+  el('puzzle-dots').innerHTML=Array.from({length:NEED},(_,i)=>{
+    const cls=i<solved?'pdot done':i===solved?'pdot active':'pdot';
+    return `<div class="${cls}"></div>`;
+  }).join('');
+}
+
+// ══ LOAD PUZZLE ══
+function loadPuzzle() {
+  const R=ROOMS[roomIdx];
+  const p=R.puzzles[queue[qPos % queue.length]];
+  attempts=0;
+  el('p-label').textContent='Ejercicio '+(solved+1)+' de '+NEED+' para abrir la puerta';
+  el('feedback').className='feedback'; el('feedback').textContent='';
+  renderAttDots(0);
+  if(R.id===3){ renderMonoPuzzle(p); }
+  else { renderStdPuzzle(p); }
+}
+
+function renderStdPuzzle(p) {
+  el('p-question').innerHTML=p.q||'';
+  el('puzzle-inputs').innerHTML=`
+    <div class="input-wrap">
+      ${p.prefix?`<span class="eq-pre">${p.prefix}</span>`:''}
+      <input class="p-input" id="main-in" placeholder="escribe aquí" autocomplete="off" spellcheck="false">
+      <button class="btn-check" onclick="checkAns()">Comprobar →</button>
+    </div>`;
+  const inp=el('main-in'); inp.focus();
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter') checkAns(); });
+}
+
+function renderMonoPuzzle(p) {
+  el('p-question').innerHTML=`Identifica las partes del monomio: <strong style="font-family:'DM Mono',monospace;font-size:1.4rem;color:var(--accent)">${p.mono}</strong>`;
+  el('puzzle-inputs').innerHTML=`
+    <div class="mono-grid">
+      <div class="mono-group"><div class="mono-lbl">Coeficiente</div><input class="p-input" id="m-coef" placeholder="?" style="text-align:center" autocomplete="off"></div>
+      <div class="mono-group"><div class="mono-lbl">Parte literal</div><input class="p-input" id="m-lit"  placeholder="x^2y" style="text-align:center" autocomplete="off"></div>
+      <div class="mono-group"><div class="mono-lbl">Grado</div><input class="p-input" id="m-grado" placeholder="?" style="text-align:center" autocomplete="off"></div>
+    </div>
+    <div class="input-wrap"><button class="btn-check" onclick="checkAns()">Comprobar →</button></div>`;
+  el('m-coef').focus();
+  ['m-coef','m-lit','m-grado'].forEach(id=>{ const inp=el(id); if(inp) inp.addEventListener('keydown',e=>{ if(e.key==='Enter') checkAns(); }); });
+}
+
+// ══ CHECK ANSWER ══
+function checkAns() {
+  const R=ROOMS[roomIdx];
+  const p=R.puzzles[queue[qPos % queue.length]];
+  let correct=false;
+
+  if(R.id===3){
+    const cv=norm(el('m-coef').value);
+    const lv=norm(el('m-lit').value).replace(/[²³⁴⁵]/g,s=>({'²':'2','³':'3','⁴':'4','⁵':'5'}[s]||s));
+    const gv=norm(el('m-grado').value);
+    const cok=cv===norm(p.coef);
+    const lok=p.litA.some(a=>norm(a)===lv);
+    const gok=gv===norm(p.grado);
+    el('m-coef').className='p-input '+(cok?'ok':'fail');
+    el('m-lit').className='p-input '+(lok?'ok':'fail');
+    el('m-grado').className='p-input '+(gok?'ok':'fail');
+    correct=cok&&lok&&gok;
+  } else {
+    const inp=el('main-in');
+    const val=norm(inp.value);
+    correct=p.answers.some(a=>norm(a)===val);
+    inp.className='p-input '+(correct?'ok':'fail');
+  }
+
+  const fb=el('feedback');
+  if(correct){
+    fb.className='feedback ok'; fb.textContent='✓ Correcto';
+    solved++;
+    renderPDots();
+    if(solved>=NEED){
+      setTimeout(showBio, 700);
+    } else {
+      setTimeout(()=>{ qPos++; loadPuzzle(); }, 800);
+    }
+  } else {
+    attempts++;
+    renderAttDots(attempts);
+    if(attempts>=MAX_ATT){
+      fb.className='feedback info';
+      fb.textContent='El archivo genera un ejercicio diferente…';
+      setTimeout(()=>{ qPos++; loadPuzzle(); },1500);
+    } else {
+      fb.className='feedback fail';
+      fb.textContent='Incorrecto. Revisa y vuelve a intentarlo.';
+    }
+  }
+}
+
+function renderAttDots(n){
+  el('att-dots').innerHTML=Array.from({length:MAX_ATT},(_,i)=>`<div class="adot ${i<n?'used':''}"></div>`).join('');
+}
+
+// ══ SHOW BIO ══
+function showBio(){
+  const R=ROOMS[roomIdx]; const w=R.woman;
+  el('prog-fill').style.width=((roomIdx+1)/ROOMS.length*100)+'%';
+  el('bio-unlock').textContent='🔓 Puerta abierta · Matemática descubierta';
+  el('bio-name').textContent=w.name;
+  el('bio-years-role').textContent=w.years+' · '+w.role;
+  el('bio-text').textContent=w.bio;
+  el('bio-quote').textContent=w.quote;
+  el('bio-matilda').textContent=w.matilda;
+  // quiz
+  el('quiz-q').textContent=w.quizQ;
+  el('quiz-opts').innerHTML=w.quizOpts.map((o,i)=>`<button class="quiz-opt" id="qopt-${i}" onclick="answerQuiz(${i})">${o}</button>`).join('');
+  el('quiz-exp').className='quiz-exp'; el('quiz-exp').textContent=w.quizExp;
+  el('btn-next').classList.remove('visible');
+  bioShown=true; quizPassed=false;
+  el('bio-panel').classList.add('visible');
+  el('bio-panel').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// ══ QUIZ ══
+function answerQuiz(i){
+  const w=ROOMS[roomIdx].woman;
+  const opts=document.querySelectorAll('.quiz-opt');
+  opts.forEach(o=>o.disabled=true);
+  opts[w.quizCorrect].classList.add('correct');
+  el('quiz-exp').classList.add('visible');
+  if(i===w.quizCorrect){
+    opts[i].classList.add('correct');
+    quizPassed=true;
+  } else {
+    opts[i].classList.add('wrong');
+    quizPassed=false;
+  }
+  el('btn-next').classList.add('visible');
+  el('btn-next').textContent= roomIdx<ROOMS.length-1 ? 'Siguiente sala →' : 'Abrir el archivo →';
+}
+
+// ══ NEXT ROOM ══
+function nextRoom(){
+  if(roomIdx<ROOMS.length-1){
+    el('room').classList.add('fade-out');
+    setTimeout(()=>{ el('room').classList.remove('fade-out'); loadRoom(roomIdx+1); },420);
+  } else {
+    showFinal();
+  }
+}
+
+// ══ FINAL ══
+function showFinal(){
+  el('room').style.display='none';
+  el('women-chips').innerHTML=ROOMS.map(r=>`<div class="wchip">${r.woman.name}</div>`).join('');
+  el('final').classList.add('visible');
+}
+function restartGame(){
+  el('final').classList.remove('visible');
+  el('intro').style.display='flex';
+  el('intro').style.opacity='0';
+  el('intro').style.animation='none';
+  setTimeout(()=>{ el('intro').style.transition='opacity .5s'; el('intro').style.opacity='1'; },50);
+}
+
+</script>
+</body>
+</html>
